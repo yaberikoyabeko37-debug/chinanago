@@ -1,9 +1,449 @@
-<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>ちんあなごパニック Ver.0.3</title><style>*{box-sizing:border-box}body{margin:0;background:#123b55;color:#fff;font-family:system-ui,sans-serif;text-align:center;overscroll-behavior:none}main{max-width:440px;margin:auto;padding:8px 12px}h1{font-size:23px;margin:4px}small{color:#b7e4ed}.stats{display:flex;justify-content:space-around;margin:8px 0;font-weight:bold}canvas{width:100%;max-height:69dvh;object-fit:contain;touch-action:none;display:block;background:#a6e3eb;border-radius:16px}button{border:0;border-radius:12px;padding:12px 20px;background:#f9d17a;color:#183c51;font-size:16px;font-weight:bold;cursor:pointer}.controls{display:flex;justify-content:center;gap:8px;margin:9px 0}p{font-size:12px;margin:5px}#status{min-height:20px;color:#ffdc8a}</style><main><h1>ちんあなごパニック</h1><small>CHINANAGO DROP · Ver.0.3</small><div class="stats"><span>SCORE <b id="score">0</b></span><span>BEST <b id="best">0</b></span><span id="next">NEXT</span></div><div id="tide" style="font-size:13px;color:#b7e4ed;margin:4px">潮流</div><canvas id="game" width="360" height="500"></canvas><div class="controls"><button id="left">◀</button><button id="drop">落とす ↓</button><button id="right">▶</button><button id="reset">再挑戦</button></div><div id="status">同じチンアナゴで進化！ ヒトデでカニを退治！ タコも助けに来る。</div><p>画面をなぞって移動・指を離して落下 ／ PC：← → Space</p><p>⭐ カニ退治 ／ 🦐 成長 ／ 🐡 押し出し ／ 🐙 🪼 🐋 乱入イベント</p></main><script>
-const c=document.getElementById('game'),g=c.getContext('2d'),W=360,H=500,F=465;const colors=['#f5e5ce','#ffa64e','#69b9eb','#8bd59a','#d598ed','#f5cf48','#f37eaa','#8c85f5'],names=['赤ちゃん','ニシキ','ブルー','ミドリ','ムラサキ','黄金','桃色','伝説','貝','カニ','ヒトデ','エビ','フグ'];let bodies=[],aim=180,level=0,next=0,score=0,best=0,over=false,wait=0,danger=0,fx=[],last=0,chain=0,lastMerge=-999;try{best=+(localStorage.getItem('eelBest03')||0)}catch(e){};let tick=0,current=0,visitor=null,lastVisit=0,boost=0;const rand=()=>{let r=Math.random();return r<.07?8:r<.12?9:r<.19?10:r<.25?11:r<.29?12:r<.77?0:r<.94?1:2};function dims(l){if(l>=10)return [l===12?15:12,0];if(l===8)return [13,0];if(l===9)return [15,7];return [8+l*2.4,12+l*5.5]}function make(x,y,l){return {x,y,l,vx:0,vy:0,a:0,av:0,age:0}}function points(b){let [r,h]=dims(b.l);return (h===0?[0]:[-1,0,1]).map(t=>({x:b.x-Math.sin(b.a)*h*t,y:b.y+Math.cos(b.a)*h*t,ox:-Math.sin(b.a)*h*t,oy:Math.cos(b.a)*h*t,r}))}function updateUI(){document.getElementById('score').textContent=score;document.getElementById('best').textContent=best;document.getElementById('next').textContent='NEXT '+names[next]}function reset(){bodies=[];fx=[];tick=0;current=0;visitor=null;lastVisit=0;boost=0;score=0;aim=180;level=rand();next=rand();over=false;wait=0;danger=0;chain=0;lastMerge=-999;document.getElementById('status').textContent='同じチンアナゴで進化！ ヒトデでカニを退治！ タコも助けに来る。';updateUI()}function drop(){if(over||wait>0)return;let b=make(aim,68,level);b.a=(Math.random()-.5)*.35;b.vy=1;bodies.push(b);level=next;next=rand();wait=24;updateUI()}function merge(a,b){let l=a.l;let x=(a.x+b.x)/2,y=(a.y+b.y)/2; bodies=bodies.filter(o=>o!==a&&o!==b);if(l<7){let n=make(x,y,l+1);n.a=(a.a+b.a)/2;n.vy=-1.5;n.age=15;bodies.push(n)}let now=performance.now();chain=now-lastMerge<1000?chain+1:1;lastMerge=now;score+=10*(l+1)*(l+1)*chain;if(score>best){best=score;try{localStorage.setItem('eelBest03',best)}catch(e){}}fx.push({x,y,t:40,txt:chain>1?chain+' COMBO!':l===8?'貝クリア！':l===7?'MAX CLEAR!':'進化！'});document.getElementById('status').textContent=chain>1?chain+'連鎖！':l===8?'貝を消した！':l===7?'最大進化クリア！':names[l+1]+' に進化！';updateUI()}
-function special(a,b){let star=a.l===10?a:b.l===10?b:null,crab=a.l===9?a:b.l===9?b:null,shrimp=a.l===11?a:b.l===11?b:null,eel=a.l<7?a:b.l<7?b:null;if(star&&crab){bodies=bodies.filter(o=>o!==star&&o!==crab);bonus(crab,50,'カニ退治！');return true}if(shrimp&&eel){bodies=bodies.filter(o=>o!==shrimp);eel.l++;eel.vy=-1;bonus(eel,30,'エビで成長！');return true}return false}
-function bonus(b,n,msg){score+=n;if(score>best){best=score;try{localStorage.setItem('eelBest03',best)}catch(e){}}fx.push({x:b.x,y:b.y,t:40,txt:msg});document.getElementById('status').textContent=msg;updateUI()}
-function events(){let crabs=bodies.filter(b=>b.l===9);if(!visitor&&tick-lastVisit>900&&(crabs.length>=2||tick-lastVisit>1800)){let type=crabs.length>=2?0:1+Math.floor(Math.random()*2);visitor={type,t:0,target:crabs[0]};lastVisit=tick;document.getElementById('status').textContent=['タコが助けに来た！','クラゲ乱入！','クジラの大潮流！'][type];if(type===2)boost=240}if(visitor){let v=visitor;v.t++;if(v.type===0&&v.t===100&&bodies.includes(v.target)){bodies=bodies.filter(b=>b!==v.target);bonus(v.target,40,'タコがカニを回収！')}if(v.type===1){let y=480-v.t*2;for(let b of bodies)if(Math.abs(b.y-y)<35&&Math.abs(b.x-180)<65)b.vy-=.22}if(v.t>240)visitor=null}}
-function step(){if(over)return;tick++;events();current=.055*Math.sin(tick/540);if(boost>0){boost--;current+=.14;}let tide=document.getElementById("tide");if(tick%15===1)tide.textContent="潮流 "+(Math.abs(current)<.012?"穏やか":(current>0?"→":"←").repeat(Math.ceil(Math.abs(current)/.019)));wait=Math.max(0,wait-1);for(let b of bodies){b.age++;if(b.l===12&&b.age===180){for(let o of bodies){if(o===b)continue;let dx=o.x-b.x,dy=o.y-b.y,d=Math.hypot(dx,dy);if(d<100){o.vx+=dx/(d||1)*5;o.vy+=dy/(d||1)*5}}b.pop=true;bonus(b,20,"フグ膨張！");}b.vy+=.19;b.vx+=current*(b.l===9?.25:b.l===8?.7:1/(1+b.l*.12));b.vx*=.98;b.av*=.97;b.x+=b.vx;b.y+=b.vy;b.a+=b.av; b.vy=Math.min(b.vy,9)}bodies=bodies.filter(b=>!b.pop);for(let k=0;k<5;k++){for(let b of bodies){for(let p of points(b)){let dx=p.x-p.r<7?7-p.x+p.r:p.x+p.r>W-7?W-7-p.x-p.r:0;let dy=p.y+p.r>F?F-p.y-p.r:0;if(dx||dy){b.x+=dx*.75;b.y+=dy*.75;if(dx)b.vx*=-.22;if(dy){b.vy=Math.min(0,b.vy)*.1;b.vx*=.85}b.av+=(p.ox*dy-p.oy*dx)*.0007;b.a+=(p.ox*dy-p.oy*dx)*.00045}}}let merged=false;outer:for(let i=0;i<bodies.length;i++)for(let j=i+1;j<bodies.length;j++){let a=bodies[i],b=bodies[j];for(let p of points(a))for(let q of points(b)){let dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy),overlap=p.r+q.r-d;if(overlap<=0)continue;if(a.age>3&&b.age>3&&special(a,b)){merged=true;break outer}if(a.l===b.l&&a.l!==9&&a.age>3&&b.age>3){merge(a,b);merged=true;break outer}let nx=d>0?dx/d:1,ny=d>0?dy/d:0,fix=overlap*.46;a.x-=nx*fix;a.y-=ny*fix;b.x+=nx*fix;b.y+=ny*fix;let v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;if(v<0){a.vx+=nx*v*.5;a.vy+=ny*v*.5;b.vx-=nx*v*.5;b.vy-=ny*v*.5}a.a+=(p.oy*nx-p.ox*ny)*fix*.0009;b.a+=(q.ox*ny-q.oy*nx)*fix*.0009;}}}let high=bodies.some(b=>b.age>90&&points(b).some(p=>p.y-p.r<110));danger=high?danger+1:Math.max(0,danger-3);if(danger>120){over=true;document.getElementById('status').textContent='ゲームオーバー！ 再挑戦しよう'}}
-function eel(b,ghost=false){let [r,h]=dims(b.l);g.save();g.translate(b.x,b.y);g.rotate(b.a);g.globalAlpha=ghost?.72:1;if(b.l>=8){g.font=(b.l===8?26:36)+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(['🐚','🦀','⭐','🦐','🐡'][b.l-8],0,0);g.restore();return}let sway=Math.sin(performance.now()/400+b.x)*r*.23;g.lineCap='round';g.lineWidth=r*2;g.strokeStyle=colors[b.l];g.beginPath();g.moveTo(0,h);g.quadraticCurveTo(-sway,0,0,-h);g.stroke();g.fillStyle=b.l===0?'#5c585a':'#fff5df';for(let t of [-.45,.05,.55]){g.beginPath();g.ellipse(-r*.2,h*t,r*.27,r*.18,0,0,Math.PI*2);g.fill()}g.fillStyle='#233747';for(let x of [-r*.36,r*.36]){g.beginPath();g.arc(x,-h-r*.17,r*.18,0,7);g.fill()}g.strokeStyle='#8b6958';g.lineWidth=1.5;g.beginPath();g.arc(0,-h+r*.18,r*.25,0,Math.PI);g.stroke();g.restore()}
-function draw(){let bg=g.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#dcf8fc');bg.addColorStop(1,'#63b8cb');g.fillStyle=bg;g.fillRect(0,0,W,H);for(let i=0;i<13;i++){let x=(i*73+15)%W,y=(i*97-performance.now()/80%H+H)%H;g.strokeStyle='#ffffff65';g.lineWidth=1;g.beginPath();g.arc(x,y,3+i%5,0,7);g.stroke()}g.strokeStyle='#ffffff55';g.lineWidth=2;for(let i=0;i<9;i++){let x=((i*83+tick*current*5)%W+W)%W,y=125+(i*47)%315;g.beginPath();g.moveTo(x,y);g.lineTo(x+current*450,y);g.stroke()}g.fillStyle='#e9c58f';g.fillRect(0,F,W,H-F);g.fillStyle='#c6a56e';for(let i=0;i<35;i++)g.fillRect((i*47)%W,F+6+i%22,3,2);g.strokeStyle=danger?'#ff3434':'#e87c78';g.setLineDash([6,5]);g.beginPath();g.moveTo(7,110);g.lineTo(W-7,110);g.stroke();g.setLineDash([]);g.fillStyle='#ac5353';g.font='10px system-ui';g.fillText('LIMIT',12,104);if(!over){g.strokeStyle='#ffffffa0';g.setLineDash([4,6]);g.beginPath();g.moveTo(aim,88);g.lineTo(Math.max(15,Math.min(W-15,aim+current*900)),F);g.stroke();g.setLineDash([]);if(!wait)eel({x:aim,y:68,l:level,a:0},true)}for(let b of bodies)eel(b);if(visitor){let v=visitor;g.save();g.font='44px system-ui';g.textAlign='center';g.textBaseline='middle';let x=v.type===1?180:v.t<100?Math.min(v.target?.x||180,-40+v.t*4):(v.target?.x||180)+(v.t-100)*4;let y=v.type===1?480-v.t*2:v.type===2?145:v.target?.y||300; if(v.type===2)x=-50+v.t*2;g.fillText(['🐙','🪼','🐋'][v.type],x,y);g.restore()}for(let f of fx){g.globalAlpha=f.t/40;g.fillStyle='#fff';g.strokeStyle='#88632d';g.lineWidth=3;g.font='bold 19px system-ui';g.textAlign='center';g.strokeText(f.txt,f.x,f.y-(40-f.t));g.fillText(f.txt,f.x,f.y-(40-f.t));g.globalAlpha=1;f.t--}fx=fx.filter(f=>f.t>0);if(over){g.fillStyle='#153a55cc';g.fillRect(20,180,320,125);g.fillStyle='white';g.textAlign='center';g.font='bold 27px system-ui';g.fillText('GAME OVER',180,228);g.font='18px system-ui';g.fillText('SCORE '+score,180,263)}g.textAlign='left'}let acc=0;function loop(t){acc+=Math.min(50,t-(last||t));last=t;while(acc>=1000/60){step();acc-=1000/60}draw();requestAnimationFrame(loop)}function move(x){aim=Math.max(30,Math.min(330,x))}let active=false;c.addEventListener('pointerdown',e=>{active=true;c.setPointerCapture(e.pointerId);move((e.clientX-c.getBoundingClientRect().left)/c.getBoundingClientRect().width*W)});c.addEventListener('pointermove',e=>{if(active)move((e.clientX-c.getBoundingClientRect().left)/c.getBoundingClientRect().width*W)});c.addEventListener('pointerup',()=>{if(active)drop();active=false});c.addEventListener('pointercancel',()=>active=false);document.getElementById('drop').onclick=drop;document.getElementById('left').onclick=()=>move(aim-24);document.getElementById('right').onclick=()=>move(aim+24);document.getElementById('reset').onclick=reset;addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft')move(aim-12);if(e.key==='ArrowRight')move(aim+12);if(e.key===' '&&!e.repeat)drop()});reset();requestAnimationFrame(loop);
-</script></html>
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>ちんあなごパニック Ver.0.4</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#123b55;color:#fff;font-family:system-ui,sans-serif;text-align:center;overscroll-behavior:none}
+main{max-width:460px;margin:auto;padding:8px 12px 18px}
+h1{font-size:23px;margin:4px}
+small{color:#b7e4ed}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:8px 0;font-weight:700;font-size:14px}
+.stats span{display:block}
+canvas{width:100%;max-height:66dvh;object-fit:contain;touch-action:none;display:block;background:#a6e3eb;border-radius:18px}
+button,select{border:0;border-radius:12px;padding:12px 14px;background:#f9d17a;color:#183c51;font-size:16px;font-weight:bold;cursor:pointer}
+button.secondary{background:#d9edf4;color:#123b55}
+.controls,.modes{display:flex;justify-content:center;gap:8px;margin:9px 0;flex-wrap:wrap}
+p{font-size:12px;margin:5px}
+#status{min-height:22px;color:#ffdc8a;font-weight:700}
+#warning{min-height:24px;color:#ffe08a;font-size:14px;font-weight:800}
+#time.low{color:#ff7171}
+.legend{font-size:11px;color:#d7edf3;line-height:1.45}
+</style>
+<main>
+  <h1>ちんあなごパニック</h1>
+  <small>CHINANAGO DROP · Ver.0.4</small>
+
+  <div class="stats">
+    <span>SCORE <b id="score">0</b></span>
+    <span>BEST <b id="best">0</b></span>
+    <span id="next">NEXT</span>
+    <span>TIME <b id="time">--:--</b></span>
+  </div>
+  <div style="font-size:13px;color:#b7e4ed;margin:4px" id="modeLabel">MODE エンドレス</div>
+  <div id="tide" style="font-size:13px;color:#b7e4ed;margin:4px">潮流</div>
+  <div id="warning"></div>
+  <canvas id="game" width="360" height="520"></canvas>
+
+  <div class="modes">
+    <button id="modeEndless" class="secondary">エンドレス</button>
+    <button id="modeTime">タイムアタック 3分</button>
+  </div>
+  <div class="controls">
+    <button id="left">◀</button>
+    <button id="drop">落とす ↓</button>
+    <button id="right">▶</button>
+    <button id="reset">再挑戦</button>
+  </div>
+  <div id="status">同じチンアナゴで進化！ ヒトデでカニ退治！ 乱入前には予告が出る。</div>
+  <p>画面をなぞって移動・指を離して落下 ／ PC：← → Space</p>
+  <p class="legend">落下型：🐟チンアナゴ / 🐚貝 / 🦀カニ / ⭐ヒトデ / 🦐エビ / 🐡フグ</p>
+  <p class="legend">乱入型：🐙タコ / 🪼クラゲ / 🐋クジラ</p>
+</main>
+<script>
+const c=document.getElementById('game'),g=c.getContext('2d');
+const W=360,H=520,F=485;
+const names=['赤ちゃん','ニシキ','ブルー','ミドリ','ムラサキ','黄金','桃色','伝説','貝','カニ','ヒトデ','エビ','フグ'];
+const eelPalettes=[
+  {body:'#f7edd3',stripe:'#5a473a',spot:'#53453b'},
+  {body:'#f8a04b',stripe:'#fff1d4',spot:'#fff1d4'},
+  {body:'#61b3ea',stripe:'#f1fbff',spot:'#1f4660'},
+  {body:'#8bd898',stripe:'#f7fff0',spot:'#46734c'},
+  {body:'#c893ea',stripe:'#fff5d4',spot:'#5f4374'},
+  {body:'#f1cd48',stripe:'#7a5f10',spot:'#7a5f10'},
+  {body:'#f083b1',stripe:'#fff2d8',spot:'#6b3750'},
+  {body:'#8a82f1',stripe:'#fff7db',spot:'#28315e'}
+];
+let bodies=[],fx=[],aim=180,level=0,next=0,score=0,best=0,over=false,wait=0,danger=0,last=0,acc=0;
+let tick=0,chain=0,lastMerge=-999,current=0,boost=0;
+let visitor=null,lastVisit=0,pendingEvent=null,eventCooldown=0;
+let mode='endless',timeLimit=180,timeLeft=180,timeUpPending=false,timeUpSettled=0,finishReason='';
+try{best=+(localStorage.getItem('eelBest04')||0)}catch(e){}
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),nextEl=document.getElementById('next');
+const statusEl=document.getElementById('status'),warningEl=document.getElementById('warning'),tideEl=document.getElementById('tide');
+const timeEl=document.getElementById('time'),modeLabel=document.getElementById('modeLabel');
+
+function rand(){
+  const r=Math.random();
+  if(r<0.07) return 8;  // shell
+  if(r<0.12) return 9;  // crab
+  if(r<0.19) return 10; // star
+  if(r<0.25) return 11; // shrimp
+  if(r<0.29) return 12; // puffer
+  if(r<0.77) return 0;
+  if(r<0.94) return 1;
+  return 2;
+}
+function dims(l){
+  if(l>=10) return [l===12?15:12,0];
+  if(l===8) return [13,0];
+  if(l===9) return [15,8];
+  return [7.5+l*2.2,13+l*5.8];
+}
+function make(x,y,l){ return {x,y,l,vx:0,vy:0,a:(Math.random()-.5)*0.08,av:0,age:0}; }
+function points(b){
+  const [r,h]=dims(b.l);
+  if(h===0) return [{x:b.x,y:b.y,ox:0,oy:0,r}];
+  return [-1,0,1].map(t=>({x:b.x-Math.sin(b.a)*h*t,y:b.y+Math.cos(b.a)*h*t,ox:-Math.sin(b.a)*h*t,oy:Math.cos(b.a)*h*t,r}));
+}
+function formatTime(sec){
+  sec=Math.max(0,Math.ceil(sec));
+  const m=String(Math.floor(sec/60)).padStart(2,'0');
+  const s=String(sec%60).padStart(2,'0');
+  return `${m}:${s}`;
+}
+function updateUI(){
+  scoreEl.textContent=score;
+  bestEl.textContent=best;
+  nextEl.textContent='NEXT '+names[next];
+  modeLabel.textContent='MODE '+(mode==='time'?'タイムアタック 3分':'エンドレス');
+  timeEl.textContent=mode==='time'?formatTime(timeLeft):'∞';
+  timeEl.className=(mode==='time'&&timeLeft<=30)?'low':'';
+}
+function setMode(m){ mode=m; reset(); }
+function reset(){
+  bodies=[];fx=[];aim=180;score=0;over=false;wait=0;danger=0;tick=0;chain=0;lastMerge=-999;current=0;boost=0;
+  visitor=null;lastVisit=0;pendingEvent=null;eventCooldown=240;timeUpPending=false;timeUpSettled=0;finishReason='';
+  timeLeft=timeLimit; level=rand(); next=rand();
+  statusEl.textContent='同じチンアナゴで進化！ ヒトデでカニ退治！ 乱入前には予告が出る。';
+  warningEl.textContent='';
+  updateUI();
+}
+function drop(){
+  if(over||wait>0||timeUpPending) return;
+  const b=make(aim,70,level); b.vy=1;
+  bodies.push(b); level=next; next=rand(); wait=24; updateUI();
+}
+function addScore(n){
+  score+=n;
+  if(score>best){best=score;try{localStorage.setItem('eelBest04',best)}catch(e){}}
+  updateUI();
+}
+function bonus(b,n,msg){ addScore(n); fx.push({x:b.x,y:b.y,t:40,txt:msg}); statusEl.textContent=msg; }
+function merge(a,b){
+  const l=a.l, x=(a.x+b.x)/2, y=(a.y+b.y)/2;
+  bodies=bodies.filter(o=>o!==a&&o!==b);
+  if(l<7){
+    const n=make(x,y,l+1); n.a=(a.a+b.a)/2; n.vy=-1.5; n.age=15; bodies.push(n);
+  }
+  const now=performance.now();
+  chain=now-lastMerge<1000?chain+1:1; lastMerge=now;
+  addScore(10*(l+1)*(l+1)*chain);
+  fx.push({x,y,t:40,txt:chain>1?chain+' COMBO!':l===7?'MAX CLEAR!':'進化！'});
+  statusEl.textContent=chain>1?`${chain}連鎖！`:l===7?'最大進化で消滅！':`${names[Math.min(l+1,7)]} に進化！`;
+}
+function special(a,b){
+  const star=a.l===10?a:b.l===10?b:null;
+  const crab=a.l===9?a:b.l===9?b:null;
+  const shrimp=a.l===11?a:b.l===11?b:null;
+  const eel=a.l<8?a:b.l<8?b:null;
+  if(star&&crab){ bodies=bodies.filter(o=>o!==star&&o!==crab); bonus(crab,50,'カニ退治！'); return true; }
+  if(shrimp&&eel){
+    bodies=bodies.filter(o=>o!==shrimp);
+    if(eel.l<7){ eel.l++; eel.vy-=1.2; bonus(eel,30,'エビで成長！'); }
+    else{ bonus(eel,15,'エビボーナス！'); }
+    return true;
+  }
+  return false;
+}
+function difficulty(){
+  if(mode!=='time') return 1 + Math.min(1.2, tick/2200);
+  const progress=1-(timeLeft/timeLimit);
+  return 1 + progress*1.4;
+}
+function maybeScheduleEvent(){
+  if(over||visitor||pendingEvent||eventCooldown>0) return;
+  const crabs=bodies.filter(b=>b.l===9);
+  const diff=difficulty();
+  const minTick = mode==='time' ? 260 : 420;
+  if(tick-lastVisit<minTick/diff) return;
+  let type=null;
+  if(crabs.length>=2 && Math.random()<0.6) type=0;
+  else if(Math.random()<0.33+0.07*Math.min(4,diff)) type=1+Math.floor(Math.random()*2);
+  if(type===null) return;
+  pendingEvent={type,t:180,target:crabs[0]||null};
+  lastVisit=tick;
+  warningEl.textContent=['⚠ タコ接近中！ カニを回収するぞ','⚠ クラゲ接近中！ 持ち上げに注意','⚠ クジラ接近中！ 強い潮流に注意'][type];
+  statusEl.textContent='乱入予告！ 位置を整えよう';
+}
+function startPendingEvent(){
+  if(!pendingEvent) return;
+  visitor={type:pendingEvent.type,t:0,target:pendingEvent.target};
+  pendingEvent=null;
+  eventCooldown=mode==='time'?240:330;
+  warningEl.textContent='';
+  statusEl.textContent=['タコが来た！','クラゲ乱入！','クジラの大潮流！'][visitor.type];
+  if(visitor.type===2) boost=240;
+}
+function updateEvents(){
+  if(eventCooldown>0) eventCooldown--;
+  maybeScheduleEvent();
+  if(pendingEvent){ pendingEvent.t--; if(pendingEvent.t<=0) startPendingEvent(); }
+  if(visitor){
+    const v=visitor; v.t++;
+    if(v.type===0&&v.t===100){
+      let target=v.target && bodies.includes(v.target) ? v.target : bodies.find(b=>b.l===9);
+      if(target){ bodies=bodies.filter(b=>b!==target); bonus(target,40,'タコがカニを回収！'); }
+    }
+    if(v.type===1){
+      const y=490-v.t*2;
+      for(const b of bodies){ if(Math.abs(b.y-y)<36 && Math.abs(b.x-180)<68) b.vy-=0.23; }
+    }
+    if(v.t>240) visitor=null;
+  }
+}
+function finishGame(reason){
+  over=true; finishReason=reason; warningEl.textContent='';
+  if(reason==='clear') statusEl.textContent='タイムアップ！ 連鎖終了で結果確定';
+  if(reason==='gameover') statusEl.textContent='ゲームオーバー！ 再挑戦しよう';
+}
+function step(){
+  if(over) return;
+  tick++;
+  if(mode==='time'&&!timeUpPending){
+    timeLeft=Math.max(0,timeLeft-1/60);
+    if(timeLeft===0){ timeUpPending=true; statusEl.textContent='タイムアップ！ 連鎖が落ち着くまで集計中'; warningEl.textContent=''; }
+  }
+  updateEvents();
+  const diff=difficulty();
+  current=0.055*Math.sin(tick/520) * (0.9+diff*0.25);
+  if(boost>0){ boost--; current += (current>=0?1:-1)*0.13; }
+  const tideSymbol = Math.abs(current)<0.013 ? '穏やか' : (current>0?'→':'←').repeat(Math.min(4,Math.ceil(Math.abs(current)/0.02)));
+  if(tick%10===0) tideEl.textContent='潮流 '+tideSymbol+'  Lv.'+diff.toFixed(1);
+  wait=Math.max(0,wait-1);
+
+  for(const b of bodies){
+    b.age++;
+    if(b.l===12 && b.age===180){
+      for(const o of bodies){
+        if(o===b) continue;
+        const dx=o.x-b.x, dy=o.y-b.y, d=Math.hypot(dx,dy);
+        if(d<100){ o.vx += dx/(d||1)*5; o.vy += dy/(d||1)*5; }
+      }
+      b.pop=true; bonus(b,20,'フグ膨張！');
+    }
+    b.vy += 0.19;
+    const tideFactor = b.l===9 ? .25 : b.l===8 ? .7 : (b.l<8 ? 1/(1+b.l*0.12) : .8);
+    b.vx += current * tideFactor;
+    b.vx *= 0.985; b.av *= 0.972;
+    b.x += b.vx; b.y += b.vy; b.a += b.av;
+    b.vy = Math.min(b.vy,9);
+  }
+  bodies=bodies.filter(b=>!b.pop);
+
+  for(let k=0;k<5;k++){
+    for(const b of bodies){
+      for(const p of points(b)){
+        let dx = p.x-p.r<7 ? 7-p.x+p.r : p.x+p.r>W-7 ? W-7-p.x-p.r : 0;
+        let dy = p.y+p.r>F ? F-p.y-p.r : 0;
+        if(dx||dy){
+          b.x += dx*.75; b.y += dy*.75;
+          if(dx) b.vx *= -0.22;
+          if(dy){ b.vy = Math.min(0,b.vy)*0.1; b.vx *= 0.85; }
+          b.av += (p.ox*dy-p.oy*dx)*0.0007;
+          b.a += (p.ox*dy-p.oy*dx)*0.00045;
+        }
+      }
+    }
+    let merged=false;
+    outer:
+    for(let i=0;i<bodies.length;i++) for(let j=i+1;j<bodies.length;j++){
+      const a=bodies[i],b=bodies[j];
+      for(const p of points(a)) for(const q of points(b)){
+        const dx=q.x-p.x, dy=q.y-p.y, d=Math.hypot(dx,dy), overlap=p.r+q.r-d;
+        if(overlap<=0) continue;
+        if(a.age>3&&b.age>3&&special(a,b)){ merged=true; break outer; }
+        if(a.l===b.l && a.l!==9 && a.l!==10 && a.l!==11 && a.l!==12 && a.age>3&&b.age>3){ merge(a,b); merged=true; break outer; }
+        if(a.l===8&&b.l===8&&a.age>3&&b.age>3){
+          bodies=bodies.filter(o=>o!==a&&o!==b); bonus({x:(a.x+b.x)/2,y:(a.y+b.y)/2},40,'貝クリア！'); merged=true; break outer;
+        }
+        const nx=d>0?dx/d:1, ny=d>0?dy/d:0, fix=overlap*.46;
+        a.x-=nx*fix; a.y-=ny*fix; b.x+=nx*fix; b.y+=ny*fix;
+        const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
+        if(v<0){ a.vx+=nx*v*.5; a.vy+=ny*v*.5; b.vx-=nx*v*.5; b.vy-=ny*v*.5; }
+        a.a += (p.oy*nx-p.ox*ny)*fix*.0009;
+        b.a += (q.ox*ny-q.oy*nx)*fix*.0009;
+      }
+    }
+    if(merged) break;
+  }
+
+  const high=bodies.some(b=>b.age>90 && points(b).some(p=>p.y-p.r<110));
+  danger = high ? danger+1 : Math.max(0,danger-3);
+  if(danger>120) finishGame('gameover');
+
+  if(timeUpPending){
+    const moving = bodies.some(b=>Math.abs(b.vx)+Math.abs(b.vy)+Math.abs(b.av) > 0.35);
+    if(!moving) timeUpSettled++; else timeUpSettled=0;
+    if(timeUpSettled>30 || tick%180===0){
+      addScore(150);
+      finishGame('clear');
+    }
+  }
+  updateUI();
+}
+
+function drawStripedEel(b,ghost=false){
+  const [r,h]=dims(b.l), pal=eelPalettes[b.l]||eelPalettes[0];
+  const curve=Math.sin(performance.now()/380+b.x*0.05)*r*0.35;
+  g.save(); g.translate(b.x,b.y); g.rotate(b.a); g.globalAlpha=ghost?0.72:1;
+
+  // body spine
+  const x0=0, y0=h;
+  const cx=-curve, cy=0;
+  const x1=0, y1=-h;
+
+  // thick body
+  g.lineCap='round';
+  g.strokeStyle=pal.body; g.lineWidth=r*2.05;
+  g.beginPath(); g.moveTo(x0,y0); g.quadraticCurveTo(cx,cy,x1,y1); g.stroke();
+
+  // stripes
+  g.save();
+  g.beginPath();
+  g.moveTo(x0,y0); g.quadraticCurveTo(cx,cy,x1,y1);
+  g.lineWidth=r*2.1; g.strokeStyle=pal.body; g.stroke();
+  g.clip();
+  g.strokeStyle=pal.stripe; g.lineWidth=Math.max(4,r*0.58);
+  const stripeCount=Math.max(4,Math.min(9,3+Math.floor(h/12)));
+  for(let i=0;i<stripeCount;i++){
+    const t=(i+1)/(stripeCount+1);
+    const sx=(1-t)*(1-t)*x0+2*(1-t)*t*cx+t*t*x1;
+    const sy=(1-t)*(1-t)*y0+2*(1-t)*t*cy+t*t*y1;
+    const dx=2*(1-t)*(cx-x0)+2*t*(x1-cx);
+    const dy=2*(1-t)*(cy-y0)+2*t*(y1-cy);
+    const len=Math.hypot(dx,dy)||1;
+    const nx=-dy/len, ny=dx/len;
+    const spread=r*1.15;
+    g.beginPath();
+    g.moveTo(sx-nx*spread, sy-ny*spread);
+    g.lineTo(sx+nx*spread, sy+ny*spread);
+    g.stroke();
+  }
+  g.restore();
+
+  // spots / identity accents
+  g.fillStyle=pal.spot;
+  if(b.l===0){
+    for(const t of [0.18,0.42,0.67]){
+      const sx=(1-t)*(1-t)*x0+2*(1-t)*t*cx+t*t*x1;
+      const sy=(1-t)*(1-t)*y0+2*(1-t)*t*cy+t*t*y1;
+      g.beginPath(); g.arc(sx-r*0.22,sy,r*0.18,0,7); g.fill();
+      g.beginPath(); g.arc(sx+r*0.18,sy+r*0.08,r*0.13,0,7); g.fill();
+    }
+  }
+
+  // face
+  const faceX=x1, faceY=y1;
+  g.fillStyle='#243846';
+  g.beginPath(); g.arc(faceX-r*0.28,faceY-r*0.15,r*0.15,0,7); g.fill();
+  g.beginPath(); g.arc(faceX+r*0.28,faceY-r*0.15,r*0.15,0,7); g.fill();
+  g.strokeStyle='#7d5f52'; g.lineWidth=1.4;
+  g.beginPath(); g.arc(faceX,faceY+r*0.15,r*0.24,0.12,Math.PI-0.12); g.stroke();
+  g.restore();
+}
+
+function drawCreature(b,ghost=false){
+  if(b.l>=8){
+    g.save(); g.translate(b.x,b.y); g.rotate(b.a); g.globalAlpha=ghost?0.72:1;
+    g.font=(b.l===8?26:36)+'px system-ui'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(['🐚','🦀','⭐','🦐','🐡'][b.l-8],0,0); g.restore(); return;
+  }
+  drawStripedEel(b,ghost);
+}
+
+function draw(){
+  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#dff8fc'); bg.addColorStop(1,'#62b8cb');
+  g.fillStyle=bg; g.fillRect(0,0,W,H);
+
+  for(let i=0;i<13;i++){
+    const x=(i*73+15)%W, y=(i*97-performance.now()/80%H+H)%H;
+    g.strokeStyle='#ffffff65'; g.lineWidth=1;
+    g.beginPath(); g.arc(x,y,3+i%5,0,7); g.stroke();
+  }
+  g.strokeStyle='#ffffff55'; g.lineWidth=2;
+  for(let i=0;i<9;i++){
+    const x=((i*83+tick*current*5)%W+W)%W, y=125+(i*47)%315;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+current*450,y); g.stroke();
+  }
+
+  g.fillStyle='#e9c58f'; g.fillRect(0,F,W,H-F);
+  g.fillStyle='#c6a56e'; for(let i=0;i<35;i++) g.fillRect((i*47)%W,F+6+i%22,3,2);
+
+  g.strokeStyle=danger?'#ff3434':'#e87c78'; g.setLineDash([6,5]); g.beginPath(); g.moveTo(7,110); g.lineTo(W-7,110); g.stroke(); g.setLineDash([]);
+  g.fillStyle='#ac5353'; g.font='10px system-ui'; g.fillText('LIMIT',12,104);
+
+  if(!over){
+    g.strokeStyle='#ffffffa0'; g.setLineDash([4,6]);
+    g.beginPath(); g.moveTo(aim,88); g.lineTo(Math.max(15,Math.min(W-15,aim+current*900)),F); g.stroke(); g.setLineDash([]);
+    if(!wait && !timeUpPending) drawCreature({x:aim,y:70,l:level,a:0},true);
+  }
+
+  for(const b of bodies) drawCreature(b);
+
+  if(pendingEvent){
+    g.fillStyle='#123b55d8'; g.fillRect(38,28,284,34);
+    g.fillStyle='#fff2b2'; g.textAlign='center'; g.font='bold 16px system-ui';
+    g.fillText(warningEl.textContent || '乱入接近中！',180,51);
+  }
+
+  if(visitor){
+    const v=visitor; g.save(); g.font='44px system-ui'; g.textAlign='center'; g.textBaseline='middle';
+    let x=v.type===1?180 : (v.type===2 ? -50+v.t*2 : (v.t<100 ? Math.min(v.target?.x||180,-40+v.t*4) : (v.target?.x||180)+(v.t-100)*4));
+    let y=v.type===1 ? 490-v.t*2 : (v.type===2 ? 145 : v.target?.y||300);
+    g.fillText(['🐙','🪼','🐋'][v.type],x,y); g.restore();
+  }
+
+  for(const f of fx){
+    g.globalAlpha=f.t/40; g.fillStyle='#fff'; g.strokeStyle='#88632d'; g.lineWidth=3; g.font='bold 19px system-ui'; g.textAlign='center';
+    g.strokeText(f.txt,f.x,f.y-(40-f.t)); g.fillText(f.txt,f.x,f.y-(40-f.t)); g.globalAlpha=1; f.t--;
+  }
+  fx=fx.filter(f=>f.t>0);
+
+  if(over){
+    g.fillStyle='#153a55d8'; g.fillRect(22,180,316,138); g.fillStyle='white'; g.textAlign='center';
+    g.font='bold 28px system-ui'; g.fillText(finishReason==='clear'?'TIME UP':'GAME OVER',180,224);
+    g.font='18px system-ui'; g.fillText('SCORE '+score,180,260);
+    if(finishReason==='clear') g.fillText('生存ボーナス +150',180,286);
+  }
+  g.textAlign='left';
+}
+
+function loop(t){
+  acc += Math.min(50,t-(last||t)); last=t;
+  while(acc>=1000/60){ step(); acc-=1000/60; }
+  draw(); requestAnimationFrame(loop);
+}
+function move(x){ aim=Math.max(30,Math.min(330,x)); }
+let active=false;
+c.addEventListener('pointerdown',e=>{active=true;c.setPointerCapture(e.pointerId);const r=c.getBoundingClientRect();move((e.clientX-r.left)/r.width*W);});
+c.addEventListener('pointermove',e=>{if(active){const r=c.getBoundingClientRect();move((e.clientX-r.left)/r.width*W);}});
+c.addEventListener('pointerup',()=>{if(active) drop(); active=false;});
+c.addEventListener('pointercancel',()=>active=false);
+
+document.getElementById('drop').onclick=drop;
+document.getElementById('left').onclick=()=>move(aim-24);
+document.getElementById('right').onclick=()=>move(aim+24);
+document.getElementById('reset').onclick=reset;
+document.getElementById('modeEndless').onclick=()=>setMode('endless');
+document.getElementById('modeTime').onclick=()=>setMode('time');
+addEventListener('keydown',e=>{
+  if(['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
+  if(e.key==='ArrowLeft') move(aim-12);
+  if(e.key==='ArrowRight') move(aim+12);
+  if(e.key===' ' && !e.repeat) drop();
+});
+reset(); requestAnimationFrame(loop);
+</script>
+</html>
