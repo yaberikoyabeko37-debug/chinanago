@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ちんあなごパニック Ver.0.4</title>
+<title>ちんあなごパニック Ver.0.5</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#123b55;color:#fff;font-family:system-ui,sans-serif;text-align:center;overscroll-behavior:none}
@@ -20,11 +20,14 @@ p{font-size:12px;margin:5px}
 #warning{min-height:24px;color:#ffe08a;font-size:14px;font-weight:800}
 #time.low{color:#ff7171}
 .legend{font-size:11px;color:#d7edf3;line-height:1.45}
+[hidden]{display:none!important}.titleMenu{padding:28px 15px;background:#194960;border-radius:20px;margin:24px 0}.titleMenu button{display:block;width:100%;margin:14px 0;padding:20px}.titleMenu .preview{font-size:50px;margin:12px}#back{font-size:12px;padding:8px 14px;margin-top:14px;background:#d9edf4}.controls{flex-wrap:nowrap}.controls button{padding:12px 10px;flex:1}canvas{max-height:none;width:min(100%,46dvh);margin:auto} 
 </style>
 <main>
   <h1>ちんあなごパニック</h1>
-  <small>CHINANAGO DROP · Ver.0.4</small>
+  <small>CHINANAGO DROP · Ver.0.5</small>
 
+  <section id="menu" class="titleMenu"><div class="preview">🐚 🌊 🐙</div><h2>モードを選ぼう！</h2><button id="modeEndless" class="secondary">エンドレス<br><small style="color:#31576a">時間無制限で育てよう</small></button><button id="modeTime">タイムアタック 3分<br><small style="color:#31576a">180秒で最高得点を目指そう</small></button></section>
+  <section id="play" hidden>
   <div class="stats">
     <span>SCORE <b id="score">0</b></span>
     <span>BEST <b id="best">0</b></span>
@@ -36,10 +39,6 @@ p{font-size:12px;margin:5px}
   <div id="warning"></div>
   <canvas id="game" width="360" height="520"></canvas>
 
-  <div class="modes">
-    <button id="modeEndless" class="secondary">エンドレス</button>
-    <button id="modeTime">タイムアタック 3分</button>
-  </div>
   <div class="controls">
     <button id="left">◀</button>
     <button id="drop">落とす ↓</button>
@@ -50,6 +49,8 @@ p{font-size:12px;margin:5px}
   <p>画面をなぞって移動・指を離して落下 ／ PC：← → Space</p>
   <p class="legend">落下型：🐟チンアナゴ / 🐚貝 / 🦀カニ / ⭐ヒトデ / 🦐エビ / 🐡フグ</p>
   <p class="legend">乱入型：🐙タコ / 🪼クラゲ / 🐋クジラ</p>
+  <button id="back">タイトルへ戻る</button>
+  </section>
 </main>
 <script>
 const c=document.getElementById('game'),g=c.getContext('2d');
@@ -68,6 +69,7 @@ const eelPalettes=[
 let bodies=[],fx=[],aim=180,level=0,next=0,score=0,best=0,over=false,wait=0,danger=0,last=0,acc=0;
 let tick=0,chain=0,lastMerge=-999,current=0,boost=0;
 let visitor=null,lastVisit=0,pendingEvent=null,eventCooldown=0;
+let playing=false;
 let mode='endless',timeLimit=180,timeLeft=180,timeUpPending=false,timeUpSettled=0,finishReason='';
 try{best=+(localStorage.getItem('eelBest04')||0)}catch(e){}
 const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),nextEl=document.getElementById('next');
@@ -111,7 +113,7 @@ function updateUI(){
   timeEl.textContent=mode==='time'?formatTime(timeLeft):'∞';
   timeEl.className=(mode==='time'&&timeLeft<=30)?'low':'';
 }
-function setMode(m){ mode=m; reset(); }
+function setMode(m){ mode=m; playing=true; document.getElementById('menu').hidden=true; document.getElementById('play').hidden=false; reset(); }
 function reset(){
   bodies=[];fx=[];aim=180;score=0;over=false;wait=0;danger=0;tick=0;chain=0;lastMerge=-999;current=0;boost=0;
   visitor=null;lastVisit=0;pendingEvent=null;eventCooldown=240;timeUpPending=false;timeUpSettled=0;finishReason='';
@@ -121,7 +123,7 @@ function reset(){
   updateUI();
 }
 function drop(){
-  if(over||wait>0||timeUpPending) return;
+  if(!playing||over||wait>0||timeUpPending) return;
   const b=make(aim,70,level); b.vy=1;
   bodies.push(b); level=next; next=rand(); wait=24; updateUI();
 }
@@ -209,7 +211,7 @@ function finishGame(reason){
   if(reason==='gameover') statusEl.textContent='ゲームオーバー！ 再挑戦しよう';
 }
 function step(){
-  if(over) return;
+  if(!playing||over) return;
   tick++;
   if(mode==='time'&&!timeUpPending){
     timeLeft=Math.max(0,timeLeft-1/60);
@@ -309,40 +311,26 @@ function drawStripedEel(b,ghost=false){
   g.strokeStyle=pal.body; g.lineWidth=r*2.05;
   g.beginPath(); g.moveTo(x0,y0); g.quadraticCurveTo(cx,cy,x1,y1); g.stroke();
 
-  // stripes
+  // Clip to a filled, closed capsule outline, not the zero-width centerline.
+  const R=r*1.025;
   g.save();
   g.beginPath();
-  g.moveTo(x0,y0); g.quadraticCurveTo(cx,cy,x1,y1);
-  g.lineWidth=r*2.1; g.strokeStyle=pal.body; g.stroke();
+  g.moveTo(-R,h);
+  g.quadraticCurveTo(cx-R,0,-R,-h);
+  g.arc(0,-h,R,Math.PI,0);
+  g.quadraticCurveTo(cx+R,0,R,h);
+  g.arc(0,h,R,0,Math.PI);
+  g.closePath();
   g.clip();
-  g.strokeStyle=pal.stripe; g.lineWidth=Math.max(4,r*0.58);
-  const stripeCount=Math.max(4,Math.min(9,3+Math.floor(h/12)));
-  for(let i=0;i<stripeCount;i++){
-    const t=(i+1)/(stripeCount+1);
-    const sx=(1-t)*(1-t)*x0+2*(1-t)*t*cx+t*t*x1;
-    const sy=(1-t)*(1-t)*y0+2*(1-t)*t*cy+t*t*y1;
-    const dx=2*(1-t)*(cx-x0)+2*t*(x1-cx);
-    const dy=2*(1-t)*(cy-y0)+2*t*(y1-cy);
-    const len=Math.hypot(dx,dy)||1;
-    const nx=-dy/len, ny=dx/len;
-    const spread=r*1.15;
-    g.beginPath();
-    g.moveTo(sx-nx*spread, sy-ny*spread);
-    g.lineTo(sx+nx*spread, sy+ny*spread);
-    g.stroke();
+  g.fillStyle=pal.stripe;
+  const count=3+Math.floor(b.l/2);
+  const start=-h+r*.65, end=h+r*.65;
+  const pitch=(end-start)/count;
+  for(let i=0;i<count;i++){
+    const y=start+i*pitch;
+    g.fillRect(-R*2,y,R*4,pitch*.48);
   }
   g.restore();
-
-  // spots / identity accents
-  g.fillStyle=pal.spot;
-  if(b.l===0){
-    for(const t of [0.18,0.42,0.67]){
-      const sx=(1-t)*(1-t)*x0+2*(1-t)*t*cx+t*t*x1;
-      const sy=(1-t)*(1-t)*y0+2*(1-t)*t*cy+t*t*y1;
-      g.beginPath(); g.arc(sx-r*0.22,sy,r*0.18,0,7); g.fill();
-      g.beginPath(); g.arc(sx+r*0.18,sy+r*0.08,r*0.13,0,7); g.fill();
-    }
-  }
 
   // face
   const faceX=x1, faceY=y1;
@@ -392,12 +380,6 @@ function draw(){
 
   for(const b of bodies) drawCreature(b);
 
-  if(pendingEvent){
-    g.fillStyle='#123b55d8'; g.fillRect(38,28,284,34);
-    g.fillStyle='#fff2b2'; g.textAlign='center'; g.font='bold 16px system-ui';
-    g.fillText(warningEl.textContent || '乱入接近中！',180,51);
-  }
-
   if(visitor){
     const v=visitor; g.save(); g.font='44px system-ui'; g.textAlign='center'; g.textBaseline='middle';
     let x=v.type===1?180 : (v.type===2 ? -50+v.t*2 : (v.t<100 ? Math.min(v.target?.x||180,-40+v.t*4) : (v.target?.x||180)+(v.t-100)*4));
@@ -423,7 +405,7 @@ function draw(){
 function loop(t){
   acc += Math.min(50,t-(last||t)); last=t;
   while(acc>=1000/60){ step(); acc-=1000/60; }
-  draw(); requestAnimationFrame(loop);
+  if(playing) draw(); requestAnimationFrame(loop);
 }
 function move(x){ aim=Math.max(30,Math.min(330,x)); }
 let active=false;
@@ -435,7 +417,8 @@ c.addEventListener('pointercancel',()=>active=false);
 document.getElementById('drop').onclick=drop;
 document.getElementById('left').onclick=()=>move(aim-24);
 document.getElementById('right').onclick=()=>move(aim+24);
-document.getElementById('reset').onclick=reset;
+document.getElementById('reset').onclick=()=>{if(over||confirm('同じモードで最初からやり直しますか？'))reset()};
+document.getElementById('back').onclick=()=>{if(over||confirm('プレイを終了してタイトルに戻りますか？')){playing=false;document.getElementById('play').hidden=true;document.getElementById('menu').hidden=false;}};
 document.getElementById('modeEndless').onclick=()=>setMode('endless');
 document.getElementById('modeTime').onclick=()=>setMode('time');
 addEventListener('keydown',e=>{
@@ -444,6 +427,6 @@ addEventListener('keydown',e=>{
   if(e.key==='ArrowRight') move(aim+12);
   if(e.key===' ' && !e.repeat) drop();
 });
-reset(); requestAnimationFrame(loop);
+requestAnimationFrame(loop);
 </script>
 </html>
