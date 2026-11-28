@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ポヨポヨパニック Ver.0.6</title>
+<title>ぴょんぴょんパニック Ver.0.7</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#123b55;color:#fff;font-family:system-ui,sans-serif;text-align:center;overscroll-behavior:none}
@@ -28,13 +28,13 @@ p{font-size:12px;margin:5px}
 #back{font-size:12px;padding:8px 14px;margin-top:14px;background:#d9edf4}
 </style>
 <main>
-  <h1>ポヨポヨパニック</h1>
-  <small>POYO POYO DROP · Ver.0.6</small>
+  <h1>ぴょんぴょんパニック</h1>
+  <small>FROG DROP · Ver.0.7</small>
 
   <section id="menu" class="titleMenu">
-    <div class="preview">🟢 💧 ✨</div>
+    <div class="preview">🐸 🪷 💧</div>
     <h2>モードを選ぼう！</h2>
-    <button id="modeEndless" class="secondary">エンドレス<br><small style="color:#31576a">時間無制限でポヨンと育てよう</small></button>
+    <button id="modeEndless" class="secondary">エンドレス<br><small style="color:#31576a">時間無制限でカエルを育てよう</small></button>
     <button id="modeTime">タイムアタック 3分<br><small style="color:#31576a">180秒で最高得点を目指そう</small></button>
   </section>
 
@@ -56,17 +56,17 @@ p{font-size:12px;margin:5px}
       <button id="right">▶</button>
       <button id="reset">再挑戦</button>
     </div>
-    <div id="status">同じスライムで進化！ キラ星で岩を壊そう！ 乱入前には予告が出る。</div>
+    <div id="status">同じカエルで進化！ キラ星で岩を壊そう！ 乱入前には予告が出る。</div>
     <p>画面をなぞって移動・指を離して落下 ／ PC：← → Space</p>
-    <p class="legend">落下型：🟢スライム / 💎ジェム / 🪨岩 / ✨キラ星 / 🧃シロップ / 💥ふくらみ玉</p>
-    <p class="legend">乱入型：🪼ふわクラゲ / 🌪 つむじ / 🐋大うねり</p>
+    <p class="legend">落下型：🐸カエル / 💎ジェム / 🪨岩 / ✨キラ星 / オタマジャクシ / 💥ふくらみ玉</p>
+    <p class="legend">乱入型：🐙タコ / 🪼 持ち上げクラゲ / 🐋大うねり</p>
     <button id="back">タイトルへ戻る</button>
   </section>
 </main>
 <script>
 const c=document.getElementById('game'),g=c.getContext('2d');
 const W=360,H=520,F=485;
-const names=['ぷち','みかん','ソーダ','ミント','グレープ','レモン','ピーチ','レジェンド','ジェム','岩','キラ星','シロップ','ふくらみ玉'];
+const names=['ちびカエル','オレンジ','あおカエル','ミント','むらさき','黄金','桃色','伝説カエル','ジェム','岩','キラ星','オタマジャクシ','ふくらみ玉'];
 const slimePalettes=[
   {body:'#78dba8',highlight:'#d9ffe3',shadow:'#4aa36e',blush:'#f6b3b7'},
   {body:'#ffb768',highlight:'#fff0cf',shadow:'#cc7f32',blush:'#ffc5c6'},
@@ -82,7 +82,7 @@ let tick=0,chain=0,lastMerge=-999,current=0,boost=0;
 let visitor=null,lastVisit=0,pendingEvent=null,eventCooldown=0;
 let playing=false;
 let mode='endless',timeLimit=180,timeLeft=180,timeUpPending=false,timeUpSettled=0,finishReason='';
-try{best=+(localStorage.getItem('poyoBest06')||0)}catch(e){}
+try{best=+(localStorage.getItem('frogBest07')||0)}catch(e){}
 const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),nextEl=document.getElementById('next');
 const statusEl=document.getElementById('status'),warningEl=document.getElementById('warning'),tideEl=document.getElementById('tide');
 const timeEl=document.getElementById('time'),modeLabel=document.getElementById('modeLabel');
@@ -102,7 +102,7 @@ function dims(l){
   if(l>=10) return [l===12?15:12,0];
   if(l===8) return [13,0];
   if(l===9) return [15,8];
-  return [7.5+l*2.2,13+l*5.8];
+  return [[13,18,24,30,37,45,54,64][l],0];
 }
 function make(x,y,l){ return {x,y,l,vx:0,vy:0,a:(Math.random()-.5)*0.08,av:0,age:0}; }
 function points(b){
@@ -129,7 +129,7 @@ function reset(){
   bodies=[];fx=[];aim=180;score=0;over=false;wait=0;danger=0;tick=0;chain=0;lastMerge=-999;current=0;boost=0;
   visitor=null;lastVisit=0;pendingEvent=null;eventCooldown=240;timeUpPending=false;timeUpSettled=0;finishReason='';
   timeLeft=timeLimit; level=rand(); next=rand();
-  statusEl.textContent='同じスライムで進化！ キラ星で岩を壊そう！ 乱入前には予告が出る。';
+  statusEl.textContent='同じカエルで進化！ キラ星で岩を壊そう！ 乱入前には予告が出る。';
   warningEl.textContent='';
   updateUI();
 }
@@ -140,7 +140,7 @@ function drop(){
 }
 function addScore(n){
   score+=n;
-  if(score>best){best=score;try{localStorage.setItem('poyoBest06',best)}catch(e){}}
+  if(score>best){best=score;try{localStorage.setItem('frogBest07',best)}catch(e){}}
   updateUI();
 }
 function bonus(b,n,msg){ addScore(n); fx.push({x:b.x,y:b.y,t:40,txt:msg}); statusEl.textContent=msg; }
@@ -151,8 +151,8 @@ function merge(a,b){
   const now=performance.now();
   chain=now-lastMerge<1000?chain+1:1; lastMerge=now;
   addScore(10*(l+1)*(l+1)*chain);
-  fx.push({x,y,t:40,txt:chain>1?chain+' COMBO!':l===7?'MAX CLEAR!':'進化！'});
-  statusEl.textContent=chain>1?`${chain}連鎖！`:l===7?'最大進化で消滅！':`${names[Math.min(l+1,7)]} に進化！`;
+  fx.push({x,y,t:40,txt:chain>1?chain+' COMBO!':l===8?'ジェムクリア！':l===7?'MAX CLEAR!':'進化！'});
+  statusEl.textContent=chain>1?`${chain}連鎖！`:l===8?'ジェムクリア！':l===7?'最大進化で消滅！':`${names[Math.min(l+1,7)]} に進化！`;
 }
 function special(a,b){
   const star=a.l===10?a:b.l===10?b:null;
@@ -162,8 +162,8 @@ function special(a,b){
   if(star&&rock){ bodies=bodies.filter(o=>o!==star&&o!==rock); bonus(rock,50,'岩こわし！'); return true; }
   if(syrup&&slime){
     bodies=bodies.filter(o=>o!==syrup);
-    if(slime.l<7){ slime.l++; slime.vy-=1.2; bonus(slime,30,'シロップで成長！'); }
-    else{ bonus(slime,15,'シロップボーナス！'); }
+    if(slime.l<7){ slime.l++; slime.vy-=1.2; bonus(slime,30,'オタマジャクシで成長！'); }
+    else{ bonus(slime,15,'オタマジャクシボーナス！'); }
     return true;
   }
   return false;
@@ -185,7 +185,7 @@ function maybeScheduleEvent(){
   if(type===null) return;
   pendingEvent={type,t:180,target:rocks[0]||null};
   lastVisit=tick;
-  warningEl.textContent=['⚠ ふわクラゲ接近中！ 岩を回収するぞ','⚠ ふわクラゲ接近中！ 持ち上げに注意','⚠ 大うねり接近中！ 流れに注意'][type];
+  warningEl.textContent=['⚠ タコ接近中！ 岩を回収するぞ','⚠ ふわクラゲ接近中！ 持ち上げに注意','⚠ 大うねり接近中！ 流れに注意'][type];
   statusEl.textContent='乱入予告！ 位置を整えよう';
 }
 function startPendingEvent(){
@@ -194,7 +194,7 @@ function startPendingEvent(){
   pendingEvent=null;
   eventCooldown=mode==='time'?240:330;
   warningEl.textContent='';
-  statusEl.textContent=['ふわクラゲが岩を回収！','ふわクラゲ乱入！','大うねり発生！'][visitor.type];
+  statusEl.textContent=['タコが岩を回収！','ふわクラゲ乱入！','大うねり発生！'][visitor.type];
   if(visitor.type===2) boost=240;
 }
 function updateEvents(){
@@ -205,7 +205,7 @@ function updateEvents(){
     const v=visitor; v.t++;
     if(v.type===0&&v.t===100){
       let target=v.target && bodies.includes(v.target) ? v.target : bodies.find(b=>b.l===9);
-      if(target){ bodies=bodies.filter(b=>b!==target); bonus(target,40,'ふわクラゲが岩を回収！'); }
+      if(target){ bodies=bodies.filter(b=>b!==target); bonus(target,40,'タコが岩を回収！'); }
     }
     if(v.type===1){
       const y=490-v.t*2;
@@ -261,7 +261,7 @@ function step(){
         if(dx||dy){
           b.x += dx*.75; b.y += dy*.75;
           if(dx) b.vx *= -0.22;
-          if(dy){ b.vy = Math.min(0,b.vy)*0.1; b.vx *= 0.85; }
+          if(dy){ if(b.l<8&&b.vy>1.8){b.hitTick=tick;b.squish=Math.min(1,b.vy/5);b.vy=-b.vy*.26;}else{b.vy=Math.min(0,b.vy)*0.1;} b.vx *= 0.85; }
           b.av += (p.ox*dy-p.oy*dx)*0.0007;
           b.a += (p.ox*dy-p.oy*dx)*0.00045;
         }
@@ -280,7 +280,7 @@ function step(){
         const nx=d>0?dx/d:1, ny=d>0?dy/d:0, fix=overlap*.46;
         a.x-=nx*fix; a.y-=ny*fix; b.x+=nx*fix; b.y+=ny*fix;
         const v=(b.vx-a.vx)*nx+(b.vy-a.vy)*ny;
-        if(v<0){ a.vx+=nx*v*.5; a.vy+=ny*v*.5; b.vx-=nx*v*.5; b.vy-=ny*v*.5; }
+        if(v<0){ const bounce=(a.l<8||b.l<8)&&v<-2?.57:.5; if(v<-2){for(const o of [a,b]){o.hitTick=tick;o.squish=Math.min(1,-v/6);}} a.vx+=nx*v*bounce; a.vy+=ny*v*bounce; b.vx-=nx*v*bounce; b.vy-=ny*v*bounce; }
         a.a += (p.oy*nx-p.ox*ny)*fix*.0009;
         b.a += (q.ox*ny-q.oy*nx)*fix*.0009;
       }
@@ -301,55 +301,25 @@ function step(){
 }
 
 function drawSlime(b,ghost=false){
-  const [r,h]=dims(b.l), pal=slimePalettes[b.l]||slimePalettes[0];
-  const vy=Math.max(-6,Math.min(8,b.vy||0));
-  const vx=Math.max(-4,Math.min(4,b.vx||0));
-  const wobble=Math.sin(performance.now()/220 + b.x*0.03 + b.age*0.04)*0.06;
-  const stretch = 1 + Math.max(0,vy)*0.045 + Math.abs(vx)*0.012;
-  const squash = 1 + Math.max(0,-vy)*0.03;
-  const rx = Math.max(10, r*1.2 * (1/stretch) * (1+squash*0.06));
-  const ry = Math.max(14, h*0.58 * stretch * (1-wobble*0.4));
-
-  g.save();
-  g.translate(b.x,b.y); g.rotate(b.a*0.65); g.globalAlpha=ghost?0.74:1;
-
-  g.fillStyle='rgba(26,71,91,0.16)';
-  g.beginPath(); g.ellipse(0,ry+7,rx*0.78,5+Math.min(ry*0.08,5),0,0,Math.PI*2); g.fill();
-
-  const grad=g.createRadialGradient(-rx*0.25,-ry*0.45,3,0,0,rx*1.3);
-  grad.addColorStop(0,pal.highlight);
-  grad.addColorStop(0.58,pal.body);
-  grad.addColorStop(1,pal.shadow);
-
-  g.fillStyle=grad;
-  g.beginPath();
-  g.moveTo(-rx*0.95,0);
-  g.bezierCurveTo(-rx*1.05,-ry*0.9,-rx*0.42,-ry*1.18,0,-ry);
-  g.bezierCurveTo(rx*0.7,-ry*1.02,rx*1.06,-ry*0.34,rx,0);
-  g.bezierCurveTo(rx*1.1,ry*0.76,rx*0.72,ry,0,ry);
-  g.bezierCurveTo(-rx*0.74,ry,-rx*1.12,ry*0.65,-rx*0.95,0);
-  g.fill();
-
-  g.fillStyle='rgba(255,255,255,0.34)';
-  g.beginPath(); g.ellipse(-rx*0.35,-ry*0.46,rx*0.23,ry*0.14,-0.5,0,Math.PI*2); g.fill();
-
-  g.fillStyle='#234658';
-  const eyeY=-ry*0.04;
-  const eyeX=rx*0.24;
-  g.beginPath(); g.ellipse(-eyeX,eyeY,2.8+rx*0.03,3.8+ry*0.02,0,0,Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(eyeX,eyeY,2.8+rx*0.03,3.8+ry*0.02,0,0,Math.PI*2); g.fill();
-  g.strokeStyle='#234658'; g.lineWidth=1.8;
-  g.beginPath(); g.arc(0,ry*0.17,Math.max(4,rx*0.16),0.05,Math.PI-0.05); g.stroke();
-
-  g.fillStyle=pal.blush;
-  g.globalAlpha*=0.75;
-  g.beginPath(); g.ellipse(-rx*0.43,ry*0.15,rx*0.12,ry*0.07,0,0,Math.PI*2); g.fill();
-  g.beginPath(); g.ellipse(rx*0.43,ry*0.15,rx*0.12,ry*0.07,0,0,Math.PI*2); g.fill();
-
-  g.restore();
+ const [r]=dims(b.l), pal=slimePalettes[b.l];
+ const v=Math.max(-5,Math.min(9,b.vy||0));
+ const pulse=(b.squish||0)*Math.exp(-0.13*Math.max(0,tick-(b.hitTick||0)));
+ const stretch=1+Math.max(0,v)*.018-pulse*.18+Math.sin(tick*.12+b.x*.05)*.018;
+ g.save();g.translate(b.x,b.y);g.scale(r/stretch,r*stretch);g.globalAlpha=ghost?.74:1;
+ function oval(x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,Math.PI*2);g.fill();}
+ const grad=g.createRadialGradient(-.28,-.4,.05,0,.12,1.15);grad.addColorStop(0,pal.highlight);grad.addColorStop(.52,pal.body);grad.addColorStop(1,pal.shadow);
+ oval(-.65,.65,.33,.23,pal.shadow);oval(.65,.65,.33,.23,pal.shadow);
+ oval(0,.06,.94,.88,grad);
+ oval(0,.43,.58,.35,pal.highlight);
+ for(const d of [-1,1]){oval(d*.43,-.62,.35,.35,pal.body);oval(d*.43,-.64,.265,.27,'#fffdf1');oval(d*.43,-.61,.135,.17,'#203b36');oval(d*.43-.035,-.68,.045,.045,'white');oval(d*.57,.05,.13,.075,pal.blush);}
+ g.strokeStyle='#285149';g.lineWidth=.055;g.lineCap='round';g.beginPath();g.arc(0,.02,.25,.15,Math.PI-.15);g.stroke();
+ oval(-.5,-.24,.13,.055,'#ffffff88');
+ if(b.l===7){g.fillStyle='#f5ce58';g.beginPath();g.moveTo(-.35,-.91);g.lineTo(-.37,-1.12);g.lineTo(-.15,-1.01);g.lineTo(0,-1.23);g.lineTo(.15,-1.01);g.lineTo(.37,-1.12);g.lineTo(.35,-.91);g.closePath();g.fill();}
+ g.restore();
 }
 function drawSpecial(b,ghost=false){
-  const chars=['💎','🪨','✨','🧃','💥'];
+  const chars=['💎','🪨','✨','','💥'];
+  if(b.l===11){g.save();g.translate(b.x,b.y);g.rotate(b.a);g.globalAlpha=ghost?.74:1;g.strokeStyle='#41574e';g.lineWidth=4;g.lineCap='round';g.beginPath();g.moveTo(-2,0);g.quadraticCurveTo(-9,Math.sin(tick*.22)*7,-13,3);g.stroke();g.fillStyle='#344b42';g.beginPath();g.ellipse(3,0,8,7,0,0,7);g.fill();g.fillStyle='white';g.beginPath();g.arc(6,-2,2,0,7);g.fill();g.fillStyle='#263c36';g.beginPath();g.arc(6.5,-2,.9,0,7);g.fill();g.restore();return;}
   g.save(); g.translate(b.x,b.y); g.rotate(b.a); g.globalAlpha=ghost?0.72:1;
   g.font=(b.l===8?26:36)+'px system-ui'; g.textAlign='center'; g.textBaseline='middle';
   g.fillText(chars[b.l-8],0,0); g.restore();
@@ -357,7 +327,7 @@ function drawSpecial(b,ghost=false){
 function drawCreature(b,ghost=false){ if(b.l>=8) drawSpecial(b,ghost); else drawSlime(b,ghost); }
 
 function draw(){
-  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#dff8fc'); bg.addColorStop(1,'#62b8cb'); g.fillStyle=bg; g.fillRect(0,0,W,H);
+  const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#e2f8df'); bg.addColorStop(1,'#79c8bd'); g.fillStyle=bg; g.fillRect(0,0,W,H);
   for(let i=0;i<13;i++){
     const x=(i*73+15)%W, y=(i*97-performance.now()/80%H+H)%H;
     g.strokeStyle='#ffffff65'; g.lineWidth=1; g.beginPath(); g.arc(x,y,3+i%5,0,7); g.stroke();
@@ -367,7 +337,7 @@ function draw(){
     const x=((i*83+tick*current*5)%W+W)%W, y=125+(i*47)%315;
     g.beginPath(); g.moveTo(x,y); g.lineTo(x+current*450,y); g.stroke();
   }
-  g.fillStyle='#e9c58f'; g.fillRect(0,F,W,H-F);
+  g.fillStyle='#c7bb86'; g.fillRect(0,F,W,H-F);
   g.fillStyle='#c6a56e'; for(let i=0;i<35;i++) g.fillRect((i*47)%W,F+6+i%22,3,2);
   g.strokeStyle=danger?'#ff3434':'#e87c78'; g.setLineDash([6,5]); g.beginPath(); g.moveTo(7,110); g.lineTo(W-7,110); g.stroke(); g.setLineDash([]);
   g.fillStyle='#ac5353'; g.font='10px system-ui'; g.fillText('LIMIT',12,104);
@@ -380,7 +350,7 @@ function draw(){
     const v=visitor; g.save(); g.font='44px system-ui'; g.textAlign='center'; g.textBaseline='middle';
     let x=v.type===1?180 : (v.type===2 ? -50+v.t*2 : (v.t<100 ? Math.min(v.target?.x||180,-40+v.t*4) : (v.target?.x||180)+(v.t-100)*4));
     let y=v.type===1 ? 490-v.t*2 : (v.type===2 ? 145 : v.target?.y||300);
-    g.fillText(['🪼','🪼','🐋'][v.type],x,y); g.restore();
+    g.fillText(['🐙','🪼','🐋'][v.type],x,y); g.restore();
   }
   for(const f of fx){
     g.globalAlpha=f.t/40; g.fillStyle='#fff'; g.strokeStyle='#88632d'; g.lineWidth=3; g.font='bold 19px system-ui'; g.textAlign='center';
