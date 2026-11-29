@@ -2,7 +2,7 @@
 <html lang="ja">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>ちんあなごパニック Ver.0.8</title>
+<title>ちんあなごパニック Ver.0.9</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#123b55;color:#fff;font-family:system-ui,sans-serif;text-align:center;overscroll-behavior:none}
@@ -20,10 +20,10 @@ p{font-size:12px;margin:5px}
 #warning{min-height:24px;color:#ffe08a;font-size:14px;font-weight:800}
 #time.low{color:#ff7171}.legend{font-size:11px;color:#d7edf3;line-height:1.45}
 [hidden]{display:none!important}.titleMenu{padding:28px 15px;background:#194960;border-radius:20px;margin:24px 0}.titleMenu button{display:block;width:100%;margin:14px 0;padding:20px}.titleMenu .preview{font-size:50px;margin:12px}#back{font-size:12px;padding:8px 14px;margin-top:14px;background:#d9edf4}
-</style>
+html,body{touch-action:manipulation;overscroll-behavior:none;-webkit-text-size-adjust:100%;user-select:none;-webkit-user-select:none}button,canvas{touch-action:none;-webkit-tap-highlight-color:transparent}#warning{height:38px;display:flex;align-items:center;justify-content:center;font-size:12px;line-height:1.2}#status{height:36px;overflow:hidden;font-size:13px}canvas{height:auto;aspect-ratio:360/520;flex:none}.stats{min-height:42px;align-items:center}#tide{height:20px}</style>
 <main>
   <h1>ちんあなごパニック</h1>
-  <small>CHINANAGO DROP · Ver.0.8</small>
+  <small>CHINANAGO DROP · Ver.0.9</small>
 
   <section id="menu" class="titleMenu">
     <div class="preview">🐚 🌊 🐙</div>
@@ -73,9 +73,9 @@ const eelPalettes=[
 ];
 let bodies=[],fx=[],aim=180,level=0,next=0,score=0,best=0,over=false,wait=0,danger=0,last=0,acc=0;
 let tick=0,chain=0,lastMerge=-999,current=0,boost=0;
-let visitor=null,lastVisit=0,pendingEvent=null,eventCooldown=0; let playing=false;
+let visitor=null,lastVisit=0,pendingEvent=null,eventCooldown=0; let playing=false; let lastWhale=-3600, whaleDirection=1;
 let mode='endless',timeLimit=180,timeLeft=180,timeUpPending=false,timeUpSettled=0,finishReason='';
-try{best=+(localStorage.getItem('eelBest08')||0)}catch(e){}
+try{best=+(localStorage.getItem('eelBest09')||0)}catch(e){}
 const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),nextEl=document.getElementById('next');
 const statusEl=document.getElementById('status'),warningEl=document.getElementById('warning'),tideEl=document.getElementById('tide');
 const timeEl=document.getElementById('time'),modeLabel=document.getElementById('modeLabel');
@@ -98,20 +98,20 @@ function points(b){ const [r,h]=dims(b.l); if(h===0) return [{x:b.x,y:b.y,ox:0,o
 function formatTime(sec){ sec=Math.max(0,Math.ceil(sec)); const m=String(Math.floor(sec/60)).padStart(2,'0'); const s=String(sec%60).padStart(2,'0'); return `${m}:${s}`; }
 function updateUI(){ scoreEl.textContent=score; bestEl.textContent=best; nextEl.textContent='NEXT '+names[next]; modeLabel.textContent='MODE '+(mode==='time'?'タイムアタック 3分':'エンドレス'); timeEl.textContent=mode==='time'?formatTime(timeLeft):'∞'; timeEl.className=(mode==='time'&&timeLeft<=30)?'low':''; }
 function setMode(m){ mode=m; playing=true; document.getElementById('menu').hidden=true; document.getElementById('play').hidden=false; reset(); }
-function reset(){ bodies=[];fx=[];aim=180;score=0;over=false;wait=0;danger=0;tick=0;chain=0;lastMerge=-999;current=0;boost=0; visitor=null;lastVisit=0;pendingEvent=null;eventCooldown=240;timeUpPending=false;timeUpSettled=0;finishReason=''; timeLeft=timeLimit; level=rand(); next=rand(); statusEl.textContent='チンアナゴは砂に刺さって立つ！ ヒトデでカニ退治！ 乱入前には予告が出る。'; warningEl.textContent=''; updateUI(); }
+function reset(){ bodies=[];fx=[];aim=180;score=0;over=false;wait=0;danger=0;tick=0;chain=0;lastMerge=-999;current=0;boost=0; visitor=null;lastVisit=0;lastWhale=-3600;pendingEvent=null;eventCooldown=240;timeUpPending=false;timeUpSettled=0;finishReason=''; timeLeft=timeLimit; level=rand(); next=rand(); statusEl.textContent='チンアナゴは砂に刺さって立つ！ ヒトデでカニ退治！ 乱入前には予告が出る。'; warningEl.textContent=''; updateUI(); }
 function drop(){ if(!playing||over||wait>0||timeUpPending) return; const b=make(aim,70,level); b.vy=1; bodies.push(b); level=next; next=rand(); wait=24; updateUI(); }
-function addScore(n){ score+=n; if(score>best){best=score; try{localStorage.setItem('eelBest08',best)}catch(e){}} updateUI(); }
+function addScore(n){ score+=n; if(score>best){best=score; try{localStorage.setItem('eelBest09',best)}catch(e){}} updateUI(); }
 function bonus(b,n,msg){ addScore(n); fx.push({x:b.x,y:b.y,t:40,txt:msg}); statusEl.textContent=msg; }
 function merge(a,b){ const l=a.l, x=(a.x+b.x)/2, y=(a.y+b.y)/2; bodies=bodies.filter(o=>o!==a&&o!==b); if(l<7){ const n=make(x,y,l+1); n.a=0; n.vy=-1.5; n.age=15; if(y>eelBaseY(l+1)-45){ n.planted=true; n.plantX=x; n.baseY=eelBaseY(n.l); n.y=n.baseY; } bodies.push(n); } const now=performance.now(); chain=now-lastMerge<1000?chain+1:1; lastMerge=now; addScore(10*(l+1)*(l+1)*chain); fx.push({x,y,t:40,txt:chain>1?chain+' COMBO!':l===7?'MAX CLEAR!':'進化！'}); statusEl.textContent=chain>1?`${chain}連鎖！`:l===7?'最大進化で消滅！':`${names[Math.min(l+1,7)]} に進化！`; }
 function special(a,b){ const star=a.l===10?a:b.l===10?b:null, crab=a.l===9?a:b.l===9?b:null, shrimp=a.l===11?a:b.l===11?b:null, eel=a.l<8?a:b.l<8?b:null; if(star&&crab){ bodies=bodies.filter(o=>o!==star&&o!==crab); bonus(crab,50,'カニ退治！'); return true; } if(shrimp&&eel){ bodies=bodies.filter(o=>o!==shrimp); if(eel.l<7){ eel.l++; eel.baseY=eelBaseY(eel.l); if(eel.planted) eel.y=eel.baseY; eel.vy-=1.2; bonus(eel,30,'エビで成長！'); } else { bonus(eel,15,'エビボーナス！'); } return true; } return false; }
 function difficulty(){ if(mode!=='time') return 1 + Math.min(1.2, tick/2200); const progress=1-(timeLeft/timeLimit); return 1 + progress*1.4; }
-function maybeScheduleEvent(){ if(over||visitor||pendingEvent||eventCooldown>0) return; const crabs=bodies.filter(b=>b.l===9); const diff=difficulty(); const minTick=mode==='time'?260:420; if(tick-lastVisit<minTick/diff) return; let type=null; if(crabs.length>=2&&Math.random()<0.6) type=0; else if(Math.random()<0.33+0.07*Math.min(4,diff)) type=1+Math.floor(Math.random()*2); if(type===null) return; pendingEvent={type,t:180,target:crabs[0]||null}; lastVisit=tick; warningEl.textContent=['⚠ タコ接近中！ カニを回収するぞ','⚠ クラゲ接近中！ 持ち上げに注意','⚠ クジラ接近中！ 強い潮流に注意'][type]; statusEl.textContent='乱入予告！ 位置を整えよう'; }
-function startPendingEvent(){ if(!pendingEvent) return; visitor={type:pendingEvent.type,t:0,target:pendingEvent.target}; pendingEvent=null; eventCooldown=mode==='time'?240:330; warningEl.textContent=''; statusEl.textContent=['タコが来た！','クラゲ乱入！','クジラの大潮流！'][visitor.type]; if(visitor.type===2) boost=240; }
-function updateEvents(){ if(eventCooldown>0) eventCooldown--; maybeScheduleEvent(); if(pendingEvent){ pendingEvent.t--; if(pendingEvent.t<=0) startPendingEvent(); } if(visitor){ const v=visitor; v.t++; if(v.type===0&&v.t===100){ let target=v.target&&bodies.includes(v.target)?v.target:bodies.find(b=>b.l===9); if(target){ bodies=bodies.filter(b=>b!==target); bonus(target,40,'タコがカニを回収！'); } } if(v.type===1){ const y=490-v.t*2; for(const b of bodies) if(Math.abs(b.y-y)<36&&Math.abs(b.x-180)<68){ b.vy-=0.23; if(b.l<8) b.planted=false; } } if(v.t>240) visitor=null; } }
+function maybeScheduleEvent(){ if(over||visitor||pendingEvent||eventCooldown>0) return; const crabs=bodies.filter(b=>b.l===9); const diff=difficulty(); const minTick=mode==='time'?260:420; if(tick-lastVisit<minTick/diff) return; let type=null; if(crabs.length>=2&&Math.random()<0.6) type=0; else if(Math.random()<0.33+0.07*Math.min(4,diff)) type=(tick-lastWhale>=2700 && Math.random()<0.20)?2:1; if(type===null) return; pendingEvent={type,t:180,target:crabs[0]||null,x:40+Math.random()*(W-80)}; lastVisit=tick; warningEl.textContent=['⚠ タコ接近中！ カニを回収するぞ','⚠ クラゲ接近中！ 持ち上げに注意','⚠ クジラ接近中！ 強い潮流に注意'][type]; if(type===1) warningEl.textContent='⚠ クラゲ接近！ '+(pendingEvent.x<120?'左側':pendingEvent.x>240?'右側':'中央付近')+'に注意'; statusEl.textContent='乱入予告！ 位置を整えよう'; }
+function startPendingEvent(){ if(!pendingEvent) return; visitor={type:pendingEvent.type,t:0,target:pendingEvent.target,x:pendingEvent.x,caught:new Set()}; pendingEvent=null; eventCooldown=mode==='time'?240:330; warningEl.textContent=''; statusEl.textContent=['タコが来た！','クラゲ乱入！','クジラの大潮流！'][visitor.type]; if(visitor.type===2){boost=240;lastWhale=tick;whaleDirection=Math.random()<.5?-1:1;} }
+function updateEvents(){ if(eventCooldown>0) eventCooldown--; maybeScheduleEvent(); if(pendingEvent){ pendingEvent.t--; if(pendingEvent.t<=0) startPendingEvent(); } if(visitor){ const v=visitor; v.t++; if(v.type===0&&v.t===100){ let target=v.target&&bodies.includes(v.target)?v.target:bodies.find(b=>b.l===9); if(target){ bodies=bodies.filter(b=>b!==target); bonus(target,40,'タコがカニを回収！'); } } if(v.type===1){ const y=490-v.t*2; for(const b of bodies){ if(b.l<8 && Math.abs(b.x-v.x)<48 && points(b).some(p=>Math.abs(p.y-y)<32)) v.caught.add(b); if(v.caught.has(b)){b.planted=false;b.liftUntil=tick+2;b.vy=-2.35;b.vx*=.85;b.a*=.85;} } } if(v.type===2 && v.t%12===1){ const front=whaleDirection>0?-50+v.t*2:W+50-v.t*2;for(const b of bodies){if(Math.abs(b.x-front)<100){if(b.l<8){b.planted=false;b.liftUntil=tick+35;}b.vx+=whaleDirection*(2.5+Math.random()*3);b.vy-=2+Math.random()*3;b.av+=(Math.random()-.5)*.08;}} } if(v.t>240) visitor=null; } }
 function finishGame(reason){ over=true; finishReason=reason; warningEl.textContent=''; if(reason==='clear') statusEl.textContent='タイムアップ！ 連鎖終了で結果確定'; if(reason==='gameover') statusEl.textContent='ゲームオーバー！ 再挑戦しよう'; }
 function plantEel(b){ if(b.l>=8) return; b.planted=true; b.plantX=Math.max(24,Math.min(W-24,b.x)); b.baseY=eelBaseY(b.l); b.y=b.baseY; b.vy=0; b.vx*=0.15; b.av*=0.15; }
 function enforcePlant(b){ if(!b.planted||b.l>=8) return; b.baseY=eelBaseY(b.l); b.plantX=Math.max(22,Math.min(W-22,b.plantX)); b.x += (b.plantX-b.x)*0.42; b.y += (b.baseY-b.y)*0.55; b.a *= 0.5; b.av *= 0.3; b.vx *= 0.2; if(Math.abs(b.x-b.plantX)<0.12) b.x=b.plantX; if(Math.abs(b.y-b.baseY)<0.12) b.y=b.baseY; }
-function step(){ if(!playing||over) return; tick++; if(mode==='time'&&!timeUpPending){ timeLeft=Math.max(0,timeLeft-1/60); if(timeLeft===0){ timeUpPending=true; statusEl.textContent='タイムアップ！ 連鎖が落ち着くまで集計中'; warningEl.textContent=''; } } updateEvents(); const diff=difficulty(); current=0.055*Math.sin(tick/520) * (0.9+diff*0.25); if(boost>0){ boost--; current += (current>=0?1:-1)*0.13; } const tideSymbol=Math.abs(current)<0.013?'穏やか':(current>0?'→':'←').repeat(Math.min(4,Math.ceil(Math.abs(current)/0.02))); if(tick%10===0)tideEl.textContent='潮流 '+tideSymbol+'  Lv.'+diff.toFixed(1); wait=Math.max(0,wait-1);
+function step(){ if(!playing||over) return; tick++; if(mode==='time'&&!timeUpPending){ timeLeft=Math.max(0,timeLeft-1/60); if(timeLeft===0){ timeUpPending=true; statusEl.textContent='タイムアップ！ 連鎖が落ち着くまで集計中'; warningEl.textContent=''; } } updateEvents(); const diff=difficulty(); current=0.055*Math.sin(tick/520) * (0.9+diff*0.25); if(boost>0){ boost--; current += whaleDirection*0.25; } const tideSymbol=Math.abs(current)<0.013?'穏やか':(current>0?'→':'←').repeat(Math.min(4,Math.ceil(Math.abs(current)/0.02))); if(tick%10===0)tideEl.textContent='潮流 '+tideSymbol+'  Lv.'+diff.toFixed(1); wait=Math.max(0,wait-1);
 
   for(const b of bodies){ b.age++; if(b.l===12&&b.age===180){ for(const o of bodies){ if(o===b) continue; const dx=o.x-b.x,dy=o.y-b.y,d=Math.hypot(dx,dy); if(d<100){ o.vx+=dx/(d||1)*5; o.vy+=dy/(d||1)*5; if(o.l<8) o.planted=false; } } b.pop=true; bonus(b,20,'フグ膨張！'); }
     if(b.planted && b.l<8){ b.vy=0; b.vx += current*0.02; b.x += b.vx; b.y += b.vy; enforcePlant(b); continue; }
@@ -125,7 +125,7 @@ function step(){ if(!playing||over) return; tick++; if(mode==='time'&&!timeUpPen
         let dx=p.x-p.r<7?7-p.x+p.r:p.x+p.r>W-7?W-7-p.x-p.r:0;
         let dy=p.y+p.r>F?F-p.y-p.r:0;
         if(dx||dy){
-          if(b.l<8 && dy && b.vy>0){ plantEel(b); continue; }
+          if(b.l<8 && dy && b.vy>0 && !(b.liftUntil>tick)){ plantEel(b); continue; }
           b.x+=dx*.75; b.y+=dy*.75;
           if(dx) b.vx*=-.22;
           if(dy){ b.vy=Math.min(0,b.vy)*.1; b.vx*=.85; }
@@ -153,7 +153,7 @@ function step(){ if(!playing||over) return; tick++; if(mode==='time'&&!timeUpPen
     if(merged) break;
   }
 
-  const high=bodies.some(b=>b.age>90&&points(b).some(p=>p.y-p.r<110)); danger=high?danger+1:Math.max(0,danger-3); if(danger>120) finishGame('gameover');
+  const liftedHigh=visitor?.type===1 && bodies.some(b=>visitor.caught.has(b)&&points(b).some(p=>p.y-p.r<110)); if(liftedHigh){finishGame('gameover');statusEl.textContent='クラゲに持ち上げられて限界線を突破！';updateUI();return;} const high=bodies.some(b=>b.age>90&&points(b).some(p=>p.y-p.r<110)); danger=high?danger+1:Math.max(0,danger-3); if(danger>120) finishGame('gameover');
   if(timeUpPending){ const moving=bodies.some(b=>Math.abs(b.vx)+Math.abs(b.vy)+Math.abs(b.av) > (b.planted?0.12:0.35)); if(!moving) timeUpSettled++; else timeUpSettled=0; if(timeUpSettled>30 || tick%180===0){ addScore(150); finishGame('clear'); } }
   updateUI();
 }
@@ -165,12 +165,12 @@ function draw(){ const bg=g.createLinearGradient(0,0,0,H); bg.addColorStop(0,'#d
   g.strokeStyle=danger?'#ff3434':'#e87c78'; g.setLineDash([6,5]); g.beginPath(); g.moveTo(7,110); g.lineTo(W-7,110); g.stroke(); g.setLineDash([]); g.fillStyle='#ac5353'; g.font='10px system-ui'; g.fillText('LIMIT',12,104);
   if(!over){ g.strokeStyle='#ffffffa0'; g.setLineDash([4,6]); g.beginPath(); g.moveTo(aim,88); g.lineTo(Math.max(15,Math.min(W-15,aim+current*900)),F); g.stroke(); g.setLineDash([]); if(!wait&&!timeUpPending) drawCreature({x:aim,y:70,l:level,a:0,planted:false},true); }
   for(const b of bodies){ if(b.planted&&b.l<8){ const [r,h]=dims(b.l); g.fillStyle='#b58f58'; g.beginPath(); g.ellipse(b.x,F+2,r*.72,2.8,0,0,Math.PI*2); g.fill(); } drawCreature(b); }
-  if(visitor){ const v=visitor; g.save(); g.font='44px system-ui'; g.textAlign='center'; g.textBaseline='middle'; let x=v.type===1?180:(v.type===2?-50+v.t*2:(v.t<100?Math.min(v.target?.x||180,-40+v.t*4):(v.target?.x||180)+(v.t-100)*4)); let y=v.type===1?490-v.t*2:(v.type===2?145:v.target?.y||300); g.fillText(['🐙','🪼','🐋'][v.type],x,y); g.restore(); }
+  if(visitor){ const v=visitor; g.save(); g.font='44px system-ui'; g.textAlign='center'; g.textBaseline='middle'; let x=v.type===1?v.x:(v.type===2?(whaleDirection>0?-50+v.t*2:W+50-v.t*2):(v.t<100?Math.min(v.target?.x||180,-40+v.t*4):(v.target?.x||180)+(v.t-100)*4)); let y=v.type===1?490-v.t*2:(v.type===2?145:v.target?.y||300); g.fillText(['🐙','🪼','🐋'][v.type],x,y); g.restore(); }
   for(const f of fx){ g.globalAlpha=f.t/40; g.fillStyle='#fff'; g.strokeStyle='#88632d'; g.lineWidth=3; g.font='bold 19px system-ui'; g.textAlign='center'; g.strokeText(f.txt,f.x,f.y-(40-f.t)); g.fillText(f.txt,f.x,f.y-(40-f.t)); g.globalAlpha=1; f.t--; } fx=fx.filter(f=>f.t>0);
   if(over){ g.fillStyle='#153a55d8'; g.fillRect(22,180,316,138); g.fillStyle='white'; g.textAlign='center'; g.font='bold 28px system-ui'; g.fillText(finishReason==='clear'?'TIME UP':'GAME OVER',180,224); g.font='18px system-ui'; g.fillText('SCORE '+score,180,260); if(finishReason==='clear') g.fillText('生存ボーナス +150',180,286); } g.textAlign='left'; }
 function loop(t){ acc += Math.min(50,t-(last||t)); last=t; while(acc>=1000/60){ step(); acc-=1000/60; } if(playing) draw(); requestAnimationFrame(loop); }
 function move(x){ aim=Math.max(30,Math.min(330,x)); }
 let active=false; c.addEventListener('pointerdown',e=>{active=true;c.setPointerCapture(e.pointerId);const r=c.getBoundingClientRect();move((e.clientX-r.left)/r.width*W);}); c.addEventListener('pointermove',e=>{if(active){const r=c.getBoundingClientRect();move((e.clientX-r.left)/r.width*W);}}); c.addEventListener('pointerup',()=>{if(active) drop(); active=false;}); c.addEventListener('pointercancel',()=>active=false);
-document.getElementById('drop').onclick=drop; document.getElementById('left').onclick=()=>move(aim-24); document.getElementById('right').onclick=()=>move(aim+24); document.getElementById('reset').onclick=()=>{ if(over||confirm('同じモードで最初からやり直しますか？')) reset(); }; document.getElementById('back').onclick=()=>{ if(over||confirm('プレイを終了してタイトルに戻りますか？')){ playing=false; document.getElementById('play').hidden=true; document.getElementById('menu').hidden=false; } }; document.getElementById('modeEndless').onclick=()=>setMode('endless'); document.getElementById('modeTime').onclick=()=>setMode('time'); addEventListener('keydown',e=>{ if(['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); if(e.key==='ArrowLeft') move(aim-12); if(e.key==='ArrowRight') move(aim+12); if(e.key===' '&&!e.repeat) drop(); }); requestAnimationFrame(loop);
+document.getElementById('drop').onclick=drop; document.getElementById('left').onclick=()=>move(aim-24); document.getElementById('right').onclick=()=>move(aim+24); document.getElementById('reset').onclick=()=>{ if(over||confirm('同じモードで最初からやり直しますか？')) reset(); }; document.getElementById('back').onclick=()=>{ if(over||confirm('プレイを終了してタイトルに戻りますか？')){ playing=false; document.getElementById('play').hidden=true; document.getElementById('menu').hidden=false; } }; document.getElementById('modeEndless').onclick=()=>setMode('endless'); document.getElementById('modeTime').onclick=()=>setMode('time'); addEventListener('keydown',e=>{ if(['ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault(); if(e.key==='ArrowLeft') move(aim-12); if(e.key==='ArrowRight') move(aim+12); if(e.key===' '&&!e.repeat) drop(); }); document.addEventListener('dblclick',e=>e.preventDefault(),{passive:false});document.addEventListener('gesturestart',e=>e.preventDefault(),{passive:false});requestAnimationFrame(loop);
 </script>
 </html>
